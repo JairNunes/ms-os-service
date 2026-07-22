@@ -1,0 +1,79 @@
+// Prisma schema do OS Service.
+// Este serviço é o DONO da Ordem de Serviço e do estado da saga.
+// Regra do contrato: nenhum serviço lê/escreve o banco de outro — por isso NÃO há
+// tabelas de Customer/Vehicle/Part aqui; guardamos só os dados mínimos do cliente
+// (customerDocument, customerEmail) e os itens da OS numa tabela filha local.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ServiceOrderStatus {
+  Received
+  InDiagnosis
+  AwaitingApproval
+  InExecution
+  Finalized
+  Delivered
+  Failed
+}
+
+model ServiceOrder {
+  id               String             @id @default(uuid())
+  status           ServiceOrderStatus @default(Received)
+
+  // Dados mínimos do cliente (sem acoplar com o serviço de Customer)
+  customerDocument String
+  customerEmail    String
+
+  // Snapshot do veículo (colunas simples — não é entidade de outro serviço)
+  vehiclePlate     String
+  vehicleMake      String
+  vehicleModel     String
+  vehicleYear      Int
+
+  // Estado da saga
+  quoteId          String?
+  paymentId        String?
+  amountCents      Int?
+  failureReason    String?
+
+  items            ServiceOrderItem[]
+
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  diagnosisStartedAt DateTime?
+  executionStartedAt DateTime?
+  finalizedAt        DateTime?
+  deliveredAt        DateTime?
+
+  @@index([status])
+}
+
+model ServiceOrderItem {
+  id             String       @id @default(uuid())
+  serviceOrderId String
+  description    String
+  quantity       Int
+  unitCents      Int
+
+  serviceOrder   ServiceOrder @relation(fields: [serviceOrderId], references: [id], onDelete: Cascade)
+
+  @@index([serviceOrderId])
+}
+
+// Tabela de idempotência: cada messageId consumido é registrado aqui.
+// Antes de aplicar o efeito de um evento, o orquestrador checa se já processou.
+model ProcessedMessage {
+  messageId   String   @id
+  type        String
+  sagaId      String
+  processedAt DateTime @default(now())
+
+  @@index([sagaId])
+}

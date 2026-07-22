@@ -1,0 +1,11 @@
+dist/
+node_modules/
+.env
+.env.local
+coverage/
+*.log
+.DS_Store
+.idea/
+.vscode/
+k8s-rendered/
+features/report.txt

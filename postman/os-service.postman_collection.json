@@ -1,0 +1,86 @@
+{
+  "info": {
+    "name": "OS Service — Fase 4",
+    "description": "Endpoints do OS Service (orquestrador do Saga). Base URL em {{baseUrl}}.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "serviceOrderId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "Criar OS (inicia saga)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('serviceOrderId', json.id);",
+              "pm.test('status Received', () => pm.expect(json.status).to.eql('Received'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-correlation-id", "value": "postman-{{$guid}}" }
+        ],
+        "url": "{{baseUrl}}/service-orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerDocument\": \"52998224725\",\n  \"customerEmail\": \"cliente@example.com\",\n  \"vehicle\": { \"plate\": \"ABC1D23\", \"make\": \"VW\", \"model\": \"Gol\", \"year\": 2020 },\n  \"items\": [ { \"description\": \"Revisão completa\", \"quantity\": 1, \"unitCents\": 25000 } ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Start diagnosis",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/service-orders/{{serviceOrderId}}/start-diagnosis"
+      }
+    },
+    {
+      "name": "Approve (publica payment.requested)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/service-orders/{{serviceOrderId}}/approve"
+      }
+    },
+    {
+      "name": "Reject",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/service-orders/{{serviceOrderId}}/reject"
+      }
+    },
+    {
+      "name": "Deliver",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/service-orders/{{serviceOrderId}}/deliver"
+      }
+    },
+    {
+      "name": "Get OS",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/service-orders/{{serviceOrderId}}"
+      }
+    },
+    {
+      "name": "Get status (público)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/service-orders/{{serviceOrderId}}/status"
+      }
+    }
+  ]
+}

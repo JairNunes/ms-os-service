@@ -10,10 +10,13 @@ jobs:
   build-test-scan:
     name: install → lint → test → sonar → docker
     runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # Sonar precisa do histórico
+          fetch-depth: 0 # Sonar needs the full history
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -36,11 +39,13 @@ jobs:
       - name: BDD (Cucumber)
         run: npm run test:bdd
 
+      - name: Build
+        run: npm run build
+
+      # Optional: runs only when the SonarQube secrets are configured.
       - name: SonarQube scan
+        if: env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != ''
         uses: SonarSource/sonarqube-scan-action@v4
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
 
       - name: Docker build
         run: docker build -t ms-os-service:${{ github.sha }} .
